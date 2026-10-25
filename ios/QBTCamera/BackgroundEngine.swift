@@ -43,9 +43,9 @@ enum Backdrop: String, CaseIterable, Identifiable {
 
 /// Background separation and compositing on the GPU.
 ///
-/// Matte: Vision's person mask (a few frames old, low resolution) plus — when the camera has it —
-/// depth from LiDAR or TrueDepth, refined against the current frame with a guided filter so the
-/// edge follows hair and fingers, and blended over time so it doesn't shimmer.
+/// Matte: the current frame's Vision person mask plus — when available — LiDAR or TrueDepth.
+/// A color guided filter refines the mask against this frame, then temporal blending calms flicker.
+
 /// Portrait: the background is blurred in three levels from a premultiplied "background only"
 /// image (no halo around the person) and the level follows the depth, like a real lens.
 final class BackgroundEngine {
@@ -163,7 +163,7 @@ final class BackgroundEngine {
         case .replace:
             let backdrop = Self.backdrop(settings.backdrop, extent: extent)
             let estimate = backgroundLevels(image, matte: matte, extent: extent, sigmas: [3], kernels: kernels).first ?? image
-            return kernels.replace.apply(extent: extent, arguments: [image, matte, backdrop, estimate, 0.12]) ?? image
+            return kernels.replace.apply(extent: extent, arguments: [image, matte, backdrop, estimate, 0.0]) ?? image
         default:
             return portrait(image, matte: matte, extent: extent, strength: settings.blur, kernels: kernels)
         }
@@ -224,8 +224,8 @@ final class BackgroundEngine {
         return CIImage(cvPixelBuffer: buffer, options: [.colorSpace: NSNull()]).transformed(by: upscale).cropped(to: extent)
     }
 
-    /// For processing on the PC: the coarse (foreground, blur amount) at quarter resolution, from the
-    /// person mask and depth exactly as the phone's own matte starts. The PC refines and composites.
+    /// For PC processing: provide a half-resolution matte; the encoded side stream is reduced to quarter size.
+
     func coarseMatte(extent: CGRect, settings: EffectSettings, personMask: CVPixelBuffer?, faces: [CGRect]) -> CIImage? {
         guard let kernels else { return nil }
         let depth = usableDepth(for: extent)
@@ -234,25 +234,25 @@ final class BackgroundEngine {
                       replaceMode: settings.background == .replace, kernels: kernels)
     }
 
-    /// Coarse foreground at quarter resolution: person ∪ in-focus depth (R), blur amount (G).
+    /// Coarse foreground at half resolution: person ∪ in-focus depth (R), blur amount (G).
     private func coarse(personMask: CVPixelBuffer?, depth: CVPixelBuffer?, faces: [CGRect], extent: CGRect, replaceMode: Bool,
                         kernels: Kernels) -> CIImage? {
-        let quarter = CGRect(x: 0, y: 0, width: (extent.width / 4).rounded(), height: (extent.height / 4).rounded())
-        let person = personMask.map { Self.fit(CIImage(cvPixelBuffer: $0), to: quarter) } ?? CIImage(color: .black).cropped(to: quarter)
-        var depthMap = CIImage(color: .black).cropped(to: quarter)
+        let working = CGRect(x: 0, y: 0, width: (extent.width / 2).rounded(), height: (extent.height / 2).rounded())
+        let person = personMask.map { Self.fit(CIImage(cvPixelBuffer: $0), to: working) } ?? CIImage(color: .black).cropped(to: working)
+        var depthMap = CIImage(color: .black).cropped(to: working)
         if let depth {
             updateFocus(depth: depth, faces: faces)
-            let depthImage = Self.fit(CIImage(cvPixelBuffer: depth), to: quarter)
-            depthMap = kernels.depthMap.apply(extent: quarter, arguments: [depthImage, focusDistance]) ?? depthMap
+            let depthImage = Self.fit(CIImage(cvPixelBuffer: depth), to: working)
+            depthMap = kernels.depthMap.apply(extent: working, arguments: [depthImage, focusDistance]) ?? depthMap
         }
         // Portrait keeps the whole focus plane sharp, like a real lens. Replace cuts out the person only:
         // there depth just vetoes stale mask regions (anything else at that distance — a desk,
         // a curtain — goes with the background).
-        let nearPerson = CIImage(color: replaceMode ? .black : .white).cropped(to: quarter)
-        guard let coarse = kernels.coarseMatte.apply(extent: quarter,
+        let nearPerson = CIImage(color: replaceMode ? .black : .white).cropped(to: working)
+        guard let coarse = kernels.coarseMatte.apply(extent: working,
                                                       arguments: [person, depthMap, nearPerson, depth != nil ? 1.0 : 0.0])
         else { return nil }
-        return coarse.clampedToExtent().applyingGaussianBlur(sigma: 1.2).cropped(to: quarter)
+        return coarse.clampedToExtent().applyingGaussianBlur(sigma: 0.65).cropped(to: working)
     }
 
     private static func fit(_ input: CIImage, to target: CGRect) -> CIImage {

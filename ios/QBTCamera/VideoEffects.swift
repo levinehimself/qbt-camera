@@ -60,13 +60,19 @@ final class VideoEffects {
     private let faceDetection = VNDetectFaceRectanglesRequest()
     // The person mask is computed on the very frame being sent (a late mask leaves trails when
     // you move).
-    private let liveSegmentation: VNGeneratePersonSegmentationRequest = {
+    private let accurateSegmentation: VNGeneratePersonSegmentationRequest = {
+        let request = VNGeneratePersonSegmentationRequest()
+        request.qualityLevel = .accurate
+        request.outputPixelFormat = kCVPixelFormatType_OneComponent8
+        return request
+    }()
+    private let balancedSegmentation: VNGeneratePersonSegmentationRequest = {
         let request = VNGeneratePersonSegmentationRequest()
         request.qualityLevel = .balanced
         request.outputPixelFormat = kCVPixelFormatType_OneComponent8
         return request
     }()
-    private let coolSegmentation: VNGeneratePersonSegmentationRequest = {
+    private let fastSegmentation: VNGeneratePersonSegmentationRequest = {
         let request = VNGeneratePersonSegmentationRequest()
         request.qualityLevel = .fast
         request.outputPixelFormat = kCVPixelFormatType_OneComponent8
@@ -188,9 +194,16 @@ final class VideoEffects {
             let visionStarted = CACurrentMediaTime()
             // A fresh handler per frame: VNSequenceRequestHandler smooths masks over time, which drags
             // the mask behind a moving hand. Our own edge-aware smoothing handles flicker instead.
-            // A hot iPhone gets the lighter mask: iOS would otherwise start throttling the camera.
-            let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
-            let request = hot || Self.olderChip ? coolSegmentation : liveSegmentation
+            // Reduce segmentation cost when the device is already under serious thermal pressure.
+            let thermalState = ProcessInfo.processInfo.thermalState
+            let request: VNGeneratePersonSegmentationRequest
+            if thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
+                request = fastSegmentation
+            } else if Self.olderChip {
+                request = balancedSegmentation
+            } else {
+                request = accurateSegmentation
+            }
             try? VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up).perform([request])
             mask = request.results?.first?.pixelBuffer
             let visionTime = (CACurrentMediaTime() - visionStarted) * 1000
@@ -330,8 +343,8 @@ final class VideoEffects {
         return buffer
     }
 
-    /// A12/A13 iPhones (XS, XR, 11, SE 2nd gen — the oldest that run iOS 18) get the lighter person mask
-    /// so 30 fps holds; the guided filter still restores the fine edge.
+    /// Older A12/A13 iPhones use balanced quality to keep segmentation responsive at 30 fps.
+
     private static let olderChip: Bool = {
         var system = utsname()
         uname(&system)

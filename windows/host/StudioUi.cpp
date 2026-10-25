@@ -1573,7 +1573,7 @@ void StudioUi::OnCapabilities(const JsonObject& caps) {
     hasTorch_ = caps.Bool("torch");
     microphoneAvailable_ = caps.Bool("microphone");
     depthSensor_ = caps.String("depth");
-    // Background effects run on this PC's GPU by default: tell the phone once when it connects,
+    // Background effects run on the iPhone by default: tell it once when it connects,
     // without marking Group::Effects as touched so OnState still adopts the phone's active effects.
     if (firstCaps && sink_) sink_(Format(R"({"cmd":"effects","processing":"%s"})", processing_.c_str()));
     minIso_ = std::max(1.0, caps.Number("minISO", 50));

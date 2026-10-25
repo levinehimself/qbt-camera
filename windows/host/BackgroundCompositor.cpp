@@ -430,7 +430,7 @@ HRESULT BackgroundCompositor::Process(const DecodedFrame& frame, const DecodedFr
         composite.inputs[8] = lut_.Get();
         composite.outputs[0] = output_.uav.Get();
         parameters.mode = replace ? 2.0f : 1.0f;
-        parameters.wrap = replace ? 0.12f : 0.25f;
+        parameters.wrap = replace ? 0.0f : 0.25f;
         Run(composite_.Get(), output_, composite, parameters);
 
         currentMatte_ = 1 - currentMatte_;

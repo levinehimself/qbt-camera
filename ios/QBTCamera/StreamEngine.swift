@@ -367,7 +367,7 @@ final class StreamEngine: ObservableObject {
         targetBitrate = preset.bitrate
         secondsWithoutDrops = 0
         encoder.configure(fps: preset.fps, bitrate: preset.bitrate)
-        auxEncoder.configure(fps: preset.fps, bitrate: 1_500_000)
+        auxEncoder.configure(fps: preset.fps, bitrate: 3_000_000)
         server.setFrameRate(preset.fps)
         camera.start(lens: lens, preset: preset, orientation: orientation, depth: effectSettings.wantsDepth)
     }

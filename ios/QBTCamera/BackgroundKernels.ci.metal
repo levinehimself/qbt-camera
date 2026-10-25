@@ -22,17 +22,17 @@ float4 qbtDepthMap(sample_t depth, float focus) {
 }
 
 // Coarse foreground: the person, plus whatever stands in the focus plane (a mug, a guitar).
-// The person mask is a couple of frames old; depth is current. Where depth sees the far wall,
-// the old mask is wrong (the head already moved away), so depth vetoes it: no trails.
-// `nearPerson` (the person mask spread wide) limits depth-only foreground to things touching the
-// person — what they hold — so a curtain at the same distance doesn't count as the subject.
+// Depth reinforces the silhouette where reliable; the person mask preserves hair and hands where
+// depth has holes. `nearPerson` limits depth-only foreground to things touching the person.
 float4 qbtCoarseMatte(sample_t person, sample_t depthMap, sample_t nearPerson, float useDepth) {
     float p = person.r;
     if (useDepth < 0.5) return float4(p, 1.0, 0.0, 1.0);
     float blur = depthMap.r;
     float nearSubject = 1.0 - smoothstep(0.35, 0.65, blur);
     float attached = smoothstep(0.03, 0.15, nearPerson.r);
-    float fg = max(p * nearSubject, depthMap.g * nearSubject * attached);
+    // Depth is useful for suppressing stale segmentation, but its edge map is often incomplete
+    // around hair and hands. Keep most of the current-frame person mask when depth is uncertain.
+    float fg = max(p * mix(0.75, 1.0, nearSubject), depthMap.g * nearSubject * attached);
     return float4(fg, blur, 0.0, 1.0);
 }
 

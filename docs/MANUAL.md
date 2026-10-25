@@ -210,12 +210,11 @@ Choose a mode in **Effects → Background**:
   **TrueDepth** sensor, together with Apple’s person segmentation. The label under the mode chips
   shows what is used, e.g. *Depth: LiDAR + neural network*. The 0.5× and telephoto cameras have no
   depth sensor and use the silhouette only.
-- **Computed on PC / Computed on iPhone.**
-  - **Computed on PC** (default, recommended): the iPhone only finds you and measures depth; your
-    computer’s graphics card refines the edges at full resolution and composites the result.
-    Sharper hair, steadier edges, and the iPhone stays cool.
-  - **Computed on iPhone**: everything happens on the phone — useful on a weak computer.
-    Your own backdrop picture needs *Computed on PC*.
+- **Computed on iPhone** is the default: Vision segmentation, depth refinement, blur, and replacement
+  all run on the phone before the video is sent to Windows. This keeps one consistent matte for the
+  preview and every Windows camera app.
+- **Computed on PC** is an optional mode for custom backdrop pictures or to reduce work on the phone.
+  The PC refines the phone's quarter-resolution matte against the full video frame.
 
 ### Your own background picture
 

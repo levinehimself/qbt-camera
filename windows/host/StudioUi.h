@@ -239,7 +239,7 @@ private:
     double iso_ = 0.3, shutter_ = 0.5, bias_ = 0.5, kelvin_ = 0.45, tint_ = 0.5, focus_ = 0.5, zoom_ = 0, torch_ = 0;
     double blur_ = 0.6, retouch_ = 0, filterAmount_ = 1;
     std::string background_ = "off", backdropName_ = "studio";
-    std::string processing_ = "pc"; // where background effects run: "pc" (this GPU) or "phone"
+    std::string processing_ = "phone"; // keep subject separation on the iPhone
     // PC-only look (files on this computer), saved in look.txt.
     std::wstring lutPath_, imagePath_, prompterText_;
     double lutStrength_ = 1.0;

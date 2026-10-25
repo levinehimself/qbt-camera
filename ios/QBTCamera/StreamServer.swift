@@ -135,7 +135,7 @@ final class StreamServer {
         }
     }
 
-    /// Matte side stream for PC-side background processing. Tiny (≈1 Mbit/s), sent right before the
+    /// Matte side stream for PC-side background processing. Low-bandwidth (≈3 Mbit/s), sent right before the
     /// video frame with the same timestamp; not counted in the frame budget.
     func sendAux(frame: Data, keyframe: Bool, ptsMicros: UInt64) {
         queue.async { [self] in
